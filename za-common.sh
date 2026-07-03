@@ -112,7 +112,7 @@ function insert_cam_run()
 
     #  '.timeout 5000' to wait up to 5 seconds if the DB is locked
     sql="
-        .timeout 5000
+        PRAGMA busy_timeout = 5000;
         INSERT INTO cam_run (cam, pid)
         VALUES ('${camnum}', '${runpid}')
         RETURNING id;

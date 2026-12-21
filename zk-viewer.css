@@ -3,7 +3,9 @@
   --maxd: 1;
   font-family: system-ui, sans-serif;
   --minLinkW: 40px;
+  --zk_bar_height: 35px;
 }
+
 body { margin: 0; padding: 0 0 220px 0; background: #111; color: #ddd; }
 
 #zk_head {
@@ -178,7 +180,7 @@ body { margin: 0; padding: 0 0 220px 0; background: #111; color: #ddd; }
   max-height: 210px; overflow-y: auto;
   z-index: 5;
 }
-#zk_bar { display: grid; grid-template-columns: repeat(60, 1fr); gap: 1px; height: 34px; position:relative; }
+#zk_bar { display: grid; grid-template-columns: repeat(60, 1fr); gap: 1px; height: var(--zk_bar_height); position:relative; }
 #zk_bar.loading::before {
   position:absolute;
   left:0;
@@ -248,8 +250,9 @@ body { margin: 0; padding: 0 0 220px 0; background: #111; color: #ddd; }
 
 .zk_range_seg { background: #335; font-size: 9px; overflow: hidden; white-space: nowrap; }
 
+#zk_tools { position:relative; width:100%; }
 #zk_tools button { margin-right: 2px; }
-#zk_clip_wrap { margin-right: 6px; white-space: nowrap; }
+#zk_clip_wrap { display: block; position: absolute; right: 0; top:0; margin-right: 6px; white-space: nowrap; }
 #zk_clip_min { width: 3.5em; margin: 0 2px; }
 #zk_msg { margin-left: 8px; font-size: 12px; }
 #zk_msg.ok  { color: #6c6; }

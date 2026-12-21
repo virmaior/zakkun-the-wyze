@@ -70,11 +70,6 @@ cd "$tgdir"
 
 echo "camera ip is $wyzeip"
 
-function start_wyze_boa
-{
- (printf '%s\r\n\r\n' "$uname"; sleep 5; printf '%s\r\n' "$pword"; sleep 5; printf 'cp %s %s\r\n' "$boa_conf" "$boa_tmp_conf"; sleep 5; printf '%s %s \r\n' "$boa_bin" "$boa_media") |   nc -vDt4 $wyzeip 23 -i1
-}
-
 
 function hour_toru
 {

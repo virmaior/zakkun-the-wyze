@@ -12,11 +12,7 @@ zsh_bin="/bin/zsh"
 proc_uptime="/proc/uptime"
 prudynt_cfg="/etc/prudynt.cfg"
 
-# Paths on the camera used by za-toru.sh's boa start command.
-boa_conf="/usr/boa/boa.conf"
-boa_tmp_conf="/tmp/boa.conf"
-boa_bin="/usr/boa/boa"
-boa_media="/media/mmc"
+
 
 # Camera network. Camera N is at <cam_subnet>.<cam_ip_prefix><N>.
 # za-toru.sh scp=N replaces the subnet's last octet with N.

@@ -108,30 +108,25 @@ function insert_cam_run()
     local runpid="$2"
     local id
     local sql
-    local exit_code
 
-    #  '.timeout 5000' to wait up to 5 seconds if the DB is locked
-    sql="
-        PRAGMA busy_timeout = 5000;
-        INSERT INTO cam_run (cam, pid)
-        VALUES ('${camnum}', '${runpid}')
-        RETURNING id;
-    "
+    # Pass the timeout as a command-line flag (-cmd) instead of mixing it in the SQL string
+    sql="INSERT INTO cam_run (cam, pid) VALUES ('${camnum}', '${runpid}') RETURNING id;"
   
-    id=$(sqlite3 "$cwd/zk.sqlite3" "$sql" 2>&1 </dev/null)
-    exit_code=$?
+    # 1. Use -cmd to set the busy timeout safely
+    # 2. Extract only numbers using tr to strip any accidental trailing newlines/carriage returns
+    id=$(sqlite3 -cmd "PRAGMA busy_timeout = 5000;" "$cwd/zk.sqlite3" "$sql" 2>/dev/null | tr -cd '0-9')
 
-    if [[ $exit_code -eq 0 && -n "$id" && ! "$id" =~ "Error" ]]; then
+    # If id is a non-empty number, it succeeded
+    if [[ -n "$id" ]]; then
         echo "$id"          
         return 0
     else
-        echo "Error inserting job for Cam $camnum: $id" >&2
-        echo ""             
+        echo "Error: Failed to insert job for Cam $camnum or retrieve integer ID." >&2
         return 1
     fi
 }
 
-function update_cam_run()
+update_cam_run()
 {
     local cam_run_id="$1"
     local run_count="$2"
@@ -139,7 +134,7 @@ function update_cam_run()
      sqlite3 -batch -separator $'\t' -nullvalue "" zk.sqlite3 "
         UPDATE cam_run
         SET run_count=${run_count},
-            status='${run_state}'
+            status='${run_state}'   
         WHERE  id=${cam_run_id};"
 }
 

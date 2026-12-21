@@ -147,6 +147,7 @@ body { margin: 0; padding: 0 0 220px 0; background: #111; color: #ddd; }
   width:30px;
   position:absolute;
   display:block;
+  max-height:30px;
 }
 
 

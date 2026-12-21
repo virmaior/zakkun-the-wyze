@@ -1,7 +1,7 @@
 #!/bin/zsh
 typeset -Z 2 -i COUNTER=0
 . /var/www/html/za-common.sh
-cd /var/www/html
+cd "$html_root"
 
 
 for ARGUMENT in "$@"
@@ -40,6 +40,6 @@ if [ -z "$e_hour" ]; then
     exit_msg "end hour (e_hour)"
 fi
 
-for c in 1 2 3 4 5 7; do
-	zsh za-toru.sh scp=9 cam="$c" d="$day" s="$s_hour" e="$e_hour" m=y
+for c in $saiken_cams; do
+	zsh za-toru.sh scp="${cam_subnet##*.}" cam="$c" d="$day" s="$s_hour" e="$e_hour" m=y
 done

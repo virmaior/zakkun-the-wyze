@@ -2,10 +2,14 @@
 
 myos=$(uname)
 cwd=$(pwd)
-netmask=192.168.4
-ffmpeg="/usr/bin/ffmpeg"
 mode="console"
-tpath="/var/www/html/tmp"
+
+# Site-specific settings, loaded from this file's directory.
+. "${${(%):-%x}:A:h}/za-settings.sh"
+
+netmask="$cam_subnet"
+ffmpeg="$ffmpeg_bin"
+tpath="$tmp_dir"
 
 for ARGUMENT in "$@"
 do

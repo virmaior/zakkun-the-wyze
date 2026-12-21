@@ -17,13 +17,11 @@ do
     esac
 done
 
-base_ip="192.168.9"
-
 if [ -z "$cam" ]; then
 	echo "no camera set"
 	exit;
 fi
-camip="$base_ip.10$cam"
+camip="$cam_subnet.${cam_ip_prefix}${cam}"
 
 prot="h264"
 if [ "$cam" -ge 2 ]; then
@@ -34,7 +32,7 @@ die() { echo -e "\e[38;5;160m$@\e[0m" >&2; exit 1; }
 
 log()
 {
- echo $(cat /proc/uptime) "$1" >&2; 
+ echo $(cat "$proc_uptime") "$1" >&2;
 }
 
 create_directory_for() {
@@ -69,19 +67,17 @@ create_next_directory() {
 
 uptimecs()
 {
-echo $(awk -F. '{print $2+0}' /proc/uptime)
+echo $(awk -F. '{print $2+0}' "$proc_uptime")
 }
 
 
 # "parameter" "default"
 read_config() {
-        sed -nE "s/^.*$1\s*[:=]\s*\"?([^\"]+)\"?;.*$/\1/p" /etc/prudynt.cfg | head -1
+        sed -nE "s/^.*$1\s*[:=]\s*\"?([^\"]+)\"?;.*$/\1/p" "$prudynt_cfg" | head -1
         [ -z "$_" ] || echo "$2"
 }
 
-record_mount="/var/www"
-record_device_path="html"
-recordpath="$record_mount/$record_device_path"
+recordpath="$html_root"
 record_duration=60
 record_filename="%Y%m%d_$cam/%H/%M"
 record_videofmt="mp4"
@@ -94,7 +90,7 @@ stream_width=1920
 # FIXME: based on default stream endpoint name, won't work on custom endpoints
 stream_endpoint="ch$stream_number"
 
-record_storage="$record_mount/"$(date +"$record_device_path")
+record_storage="$html_root"
 if [ ! -d "$record_storage" ]; then
         log "Creating $record_storage"
         mkdir -p "$record_storage" || die "Cannot create directory $record_storage"
@@ -131,7 +127,7 @@ stream_width: $stream_width     stream_height: $stream_height
 [ -z "$stream_height"   ] && die "Cannot determine stream height"
 [ -z "$stream_width"    ] && die "Cannot determine stream width"
 
-RECORD_FLAG="/var/www/html/tmp/record-$cam"
+RECORD_FLAG="$tmp_dir/record-$cam"
 
 if [ -n "$stop" ]; then
     rm "$RECORD_FLAG"

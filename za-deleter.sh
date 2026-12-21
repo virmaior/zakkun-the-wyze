@@ -17,8 +17,8 @@ setopt LOCAL_OPTIONS NO_NOMATCH WARN_CREATE_GLOBAL
 [[ -f /var/www/html/za-common.sh ]] && . /var/www/html/za-common.sh
 
 # ──── Change to working directory ────────────────────────────────────────────
-if ! cd /var/www/html/tmp 2>/dev/null; then
-    print -u2 "Error: cannot cd to /var/www/html/tmp"
+if ! cd "$tmp_dir" 2>/dev/null; then
+    print -u2 "Error: cannot cd to $tmp_dir"
     exit 2
 fi
 

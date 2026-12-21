@@ -1,4 +1,5 @@
 #!/bin/bash
+. /var/www/html/za-settings.sh
 
 #set -x 
 
@@ -19,7 +20,7 @@ then
 #  echo "Cam-Number: 0"
   cam=${param['cam']}
 else
-  cam="101"
+  cam="${cam_ip_prefix}1"
 fi
 
 #echo "X-Channel: $GET_channel"
@@ -43,7 +44,7 @@ echo -e "Content-type: image/jpeg \r\n"
 #echo -e "Content-type: image/jpeg "
 #echo -e "Content-length: 100000 \r\n"
 
-wget -qO- http://root:C3mera1@192.168.9.$cam/x/image.cgi
+wget -qO- "http://root:C3mera1@$cam_subnet.$cam/x/image.cgi"
 
-#wget -qO- http://root:C3mera1@192.168.9.$cam/x/tool-file-manager.cgi?dl=/tmp/snapshot.jpg
-#wget -qO-  http://192.168.9.$cam/cgi-bin/jpeg.cgi?channel=0
+#wget -qO- "http://root:C3mera1@$cam_subnet.$cam/x/tool-file-manager.cgi?dl=/tmp/snapshot.jpg"
+#wget -qO-  "http://$cam_subnet.$cam/cgi-bin/jpeg.cgi?channel=0"

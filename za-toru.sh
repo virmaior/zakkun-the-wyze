@@ -28,7 +28,7 @@ done
 
 if [ -n "$scp" ] 
 then
-	netmask=192.168.$scp
+	netmask="$cam_net_base.$scp"
 	echo "working in $netmask"
 fi
 
@@ -59,9 +59,9 @@ if [ -n "$cam" ]
 then
 	echo "running on camera $cam"
 	tgdir="$day-$cam"
-	wyzeip=$netmask.10$cam
+	wyzeip="$netmask.${cam_ip_prefix}${cam}"
 else
-	wyzeip=$netmask.101
+	wyzeip="$netmask.${cam_ip_prefix}1"
 	tgdir="$day"
 fi
 
@@ -72,7 +72,7 @@ echo "camera ip is $wyzeip"
 
 function start_wyze_boa
 {
- (printf '%s\r\n\r\n' "$uname"; sleep 5; printf '%s\r\n' "$pword"; sleep 5; printf 'cp /usr/boa/boa.conf /tmp/boa.conf\r\n'; sleep 5; printf '/usr/boa/boa /media/mmc \r\n') |   nc -vDt4 $wyzeip 23 -i1 
+ (printf '%s\r\n\r\n' "$uname"; sleep 5; printf '%s\r\n' "$pword"; sleep 5; printf 'cp %s %s\r\n' "$boa_conf" "$boa_tmp_conf"; sleep 5; printf '%s %s \r\n' "$boa_bin" "$boa_media") |   nc -vDt4 $wyzeip 23 -i1
 }
 
 

@@ -1,7 +1,7 @@
 #!/bin/zsh
 setopt extendedglob
 . /var/www/html/za-common.sh
-cd /var/www/html
+cd "$html_root"
 
 typeset -Z 2 minute=0
 typeset -i seconds=00

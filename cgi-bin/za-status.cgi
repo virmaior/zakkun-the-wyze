@@ -1,8 +1,9 @@
 #!/bin/zsh
-. /usr/lib/cgi-bin/za-web-common.sh
+. /var/www/html/za-settings.sh
+. "$cgi_bin/za-web-common.sh"
 
 
 web_start
 
-cd /var/www/html
-. /var/www/html/za-status.sh mode=web
+cd "$html_root"
+. "$html_root/za-status.sh" mode=web

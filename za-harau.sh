@@ -10,7 +10,7 @@ for file in tmp/*.tmp; do
   echo "zsh za-horu.sh -i(< $file)"
   i=$(< "$file")
 
-  . /var/www/html/za-horu.sh i="$i"
+  . "$html_root/za-horu.sh" i="$i"
   za_horu_exit=$?
   # Only rename if everything before succeeded
   if [ $za_horu_exit -eq 0 ]; then

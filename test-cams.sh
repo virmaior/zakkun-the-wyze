@@ -1,15 +1,15 @@
 #!/bin/zsh
+. /var/www/html/za-common.sh
 
 	typeset -Z 3 -i x
 	
-	cameras=("101" "102" "103" "104" "105")
-
 	messages=()
 	mismatch=0
 
-	for cam in "${cameras[@]}"
+	for cam in $test_cams
 	do
-		message=$(wget -qO- "http://192.168.9.$cam/cgi-bin/status.cgi?test=recording" )
+		ip="$cam_subnet.${cam_ip_prefix}${cam}"
+		message=$(wget -qO- "http://$ip/cgi-bin/status.cgi?test=recording" )
 		if  [ -n "${lmessage+set}" ]; then
 			if [[ "$message" != "$lmessage" ]]; then
 		            ((mismatch++))
@@ -20,7 +20,7 @@
 
 
 
-		m2=$(wget -qO- "http://192.168.9.$cam/cgi-bin/status.cgi?test=mount" | tr -d '\r\n' | sed 's/^ *//;s/ *$//')
+		m2=$(wget -qO- "http://$ip/cgi-bin/status.cgi?test=mount" | tr -d '\r\n' | sed 's/^ *//;s/ *$//')
                 if [[ "$m2" == "NG" ]]; then
                         echo "Readonly Mount on Camera: $cam"
                 fi

@@ -1,5 +1,6 @@
 #!/bin/zsh
-. /usr/lib/cgi-bin/za-web-common.sh
+. /var/www/html/za-settings.sh
+. "$cgi_bin/za-web-common.sh"
 
 web_start
 
@@ -25,13 +26,13 @@ xaram=${xaram//&gt;/>}
 
 
 
-echo "$xaram" > "/var/www/html/tmp/$d-$h-$x.tmp"   
+echo "$xaram" > "$tmp_dir/$d-$h-$x.tmp"
 
 echo "saved to $d-$h-$x.tmp"
 
 exit
 
-cd /var/www/html
-. /var/www/html/za-horu.sh mode=web
+cd "$html_root"
+. "$html_root/za-horu.sh" mode=web
 
 

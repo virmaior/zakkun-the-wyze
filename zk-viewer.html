@@ -25,6 +25,11 @@
     <div id="zk_ranges"></div>
     <div id="zk_tools">
       <button id="zk_generate">Generate</button>
+      <span id="zk_clip_wrap" title="End every segment in this hour at this minute; segments starting after it are dropped">
+        <label for="zk_clip_min">clip after min</label>
+        <input id="zk_clip_min" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="mm">
+        <button id="zk_clip">Clip hour</button>
+      </span>
       <button id="zk_clear1">Clear hour</button>
       <button id="zk_clearall">Clear all</button>
       <button id="zk_send">Send</button>

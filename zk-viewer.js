@@ -14,6 +14,11 @@
 
 const STATES = ["za_nothing", "za_start", "za_end"];
 const LS_KEY = "zkday";
+const CAM_PALETTE = ["darkorange", "darkgoldenrod", "olive", "orange",
+                     "purple", "violet", "magenta", "teal", "crimson", "steelblue"];
+
+// Camera colors come from zk-config; keep them from breaking out of a style attribute.
+const safeColor = v => String(v ?? "").replace(/[^#a-zA-Z0-9(),.%\s-]/g, "");
 
 const qs = new URLSearchParams(location.search);
 const Q = {
@@ -46,6 +51,16 @@ const App = {
     }
   },
   hourKey() { return `${Q.d}:${Q.h}:${Q.cam}`; },
+
+  camColor(cam) {
+    const color = this.manifest.colors?.[cam];
+    if (color) return safeColor(color);
+    const n = parseInt(cam, 10);
+    return CAM_PALETTE[(Number.isFinite(n) ? n : 0) % CAM_PALETTE.length];
+  },
+  camOrder(cam) {
+    return this.manifest.orders?.[cam] ?? (100000 + (parseInt(cam, 10) || 0));
+  },
 
   // ----- localStorage ----------------------------------------------------
   loadAll() {
@@ -97,6 +112,7 @@ const App = {
     const zkt = $("#zk_title");
     zkt.innerHTML = `<div class="zktDate">${m.date}</div><div class="zktCam">Cam ${m.cam}</div><div class="zktHour">${m.hour}h</div>`;
     zkt.setAttribute('cam',m.cam);
+    zkt.style.setProperty('--camColor', this.camColor(m.cam));
     $("#zk_sources").innerHTML = m.source_order.map(id => {
       const s = m.sources[id];
       const dis = s.present ? "" : "disabled";
@@ -228,17 +244,18 @@ const App = {
   // ----- cross-cam range strip ------------------------------------------
   renderRanges() {
     const all = this.loadAll();
+    $$(".zk_other").forEach(el => { el.innerHTML = ""; });
     const rows = [];
     for (const [key, ranges] of Object.entries(all)) {
       const [d, h, cam] = key.split(":");
       if (d !== Q.d || h !== Q.h) continue;
       const segs = ranges.map(r => {
         const span = (r.end - r.start + 1);
-        return `<div class="zk_range_seg camColor" cam="${cam}" style="grid-column:${+r.start + 1}/span ${span}"
+        return `<div class="zk_range_seg camColor" cam="${cam}" style="grid-column:${+r.start + 1}/span ${span};--camColor:${this.camColor(cam)}"
                  title="${r.label || ""}">${r.label || ""}</div>`;
       }).join("");
       
-      rows.push(`<div class="zk_range_row" style="order:${this.manifest.orders[cam]}" cam="${cam}">${segs}</div>`);
+      rows.push(`<div class="zk_range_row" style="order:${this.camOrder(cam)};--camColor:${this.camColor(cam)}" cam="${cam}">${segs}</div>`);
       if (cam !== Q.cam) {
         ranges.forEach(r => this.paintOther(r, cam));
       }
@@ -255,7 +272,7 @@ const App = {
         el.querySelector(`.otherLabel[cam="${cam}"]`)?.remove();
 
          el.insertAdjacentHTML("beforeend",
-        `<div class="camColor otherLabel" cam="${cam}">${r.label || ""}</div>`);
+        `<div class="camColor otherLabel" cam="${cam}" style="--camColor:${this.camColor(cam)}">${r.label || ""}</div>`);
       }
     }
   },
@@ -280,6 +297,8 @@ const App = {
       }
     });
     const marker = $(`.zk_row[data-mm="${mm}"] .zk_marker`);
+    if (!marker) return;
+    delete marker.dataset.clipEnd;
     marker.querySelectorAll(".zk_label_wrap").forEach(e => e.remove());
     if ((cls === "za_start") || (cls === 'za_single')) {
       const prev = marker.dataset.label || "";
@@ -390,20 +409,28 @@ const App = {
       if (s === 'za_single') {
           const lbl =  this.getLabel(mm);
           out.push({ date: Q.d, hour: Q.h, cam: Q.cam, source: this.source,
-                        start: +mm, end: +mm, label: "" });
+                        start: +mm, end: +mm, label: lbl });
       }
       else if (s === "za_start") {
         if (open) out.push(open);
         const lbl =  this.getLabel(mm);
         open = { date: Q.d, hour: Q.h, cam: Q.cam, source: this.source,
                  start: +mm, end: +mm, label: lbl };
+        const clipEnd = $(`.zk_row[data-mm="${mm}"] .zk_marker`)?.dataset.clipEnd;
+        if (clipEnd !== undefined) open.clipEnd = +clipEnd;
       } else if (s === "za_end") {
-        if (open) { open.end = +mm; out.push(open); open = null; }
+        if (open) { open.end = +mm; delete open.clipEnd; out.push(open); open = null; }
         else out.push({ date: Q.d, hour: Q.h, cam: Q.cam, source: this.source,
                         start: +mm, end: +mm, label: "" });
       }
     }
-    if (open) { open.end = 59; out.push(open); }
+    if (open) {
+      // an end that had no row to sit on (e.g. clipped past the last recorded
+      // minute) is carried on the start marker instead of defaulting to :59
+      open.end = open.clipEnd ?? 59;
+      delete open.clipEnd;
+      out.push(open);
+    }
     // merge adjacent with same label
     const merged = [];
     for (const r of out) {
@@ -414,18 +441,70 @@ const App = {
     return merged;
   },
 
-  restoreSelf() {
-    const mine = this.loadAll()[this.hourKey()] || [];
-    for (const r of mine) {
+  applyRanges(ranges) {
+    this.manifest.minutes.forEach(m => this.setState(m.minute, "za_nothing"));
+    for (const r of ranges) {
       const s = String(r.start).padStart(2, "0");
       const e = String(r.end).padStart(2, "0");
-      $(`.zk_row[data-mm="${s}"] .zk_marker`).dataset.label = r.label || "";
-      this.setState(s, "za_start");
-      if (r.end > r.start) this.setState(e, "za_end");
+      const startMarker = $(`.zk_row[data-mm="${s}"] .zk_marker`);
+      if (!startMarker) continue;
+      startMarker.dataset.label = r.label || "";
+      if (r.end > r.start) {
+        this.setState(s, "za_start");
+        if ($(`.zk_row[data-mm="${e}"]`)) this.setState(e, "za_end");
+        else startMarker.dataset.clipEnd = r.end;
+      } else {
+        this.setState(s, "za_single");
+      }
     }
   },
 
+  restoreSelf() {
+    this.applyRanges(this.loadAll()[this.hourKey()] || []);
+  },
+
   // ----- actions ---------------------------------------------------------
+  clipMinute() {
+    const raw = $("#zk_clip_min").value.trim();
+    return raw === "" ? NaN : Number(raw);
+  },
+
+  clipAt(cut) {
+    if (!Number.isInteger(cut) || cut < 0 || cut > 59) {
+      this.msg("clip minute must be 0-59", "err");
+      return;
+    }
+    const all = this.loadAll();
+    const key = this.hourKey();
+    const mine = this.collect();
+    if (mine.length) all[key] = mine;
+
+    let clipped = 0, dropped = 0;
+    for (const [k, ranges] of Object.entries(all)) {
+      const [d, h] = k.split(":");
+      if (d !== Q.d || h !== Q.h) continue;
+      const kept = [];
+      for (const r of ranges) {
+        if (r.start > cut) { dropped++; continue; }
+        if (r.end > cut) { r.end = cut; delete r.pe; clipped++; }
+        kept.push(r);
+      }
+      if (kept.length) all[k] = kept;
+      else delete all[k];
+    }
+    this.saveAll(all);
+    this.applyRanges(all[key] || []);
+    this.renderRanges();
+
+    const mm = String(cut).padStart(2, "0");
+    if (!clipped && !dropped) this.msg(`nothing ends after :${mm}`, "ok");
+    else {
+      let msg = `clipped ${clipped} segment(s) to :${mm}`;
+      if (dropped) msg += `, dropped ${dropped} starting after :${mm}`;
+      this.msg(msg, "ok");
+    }
+  },
+
   generate() {
     const ranges = this.collect();
     if (!ranges.length) { this.msg("no ranges marked", "err"); return null; }
@@ -480,13 +559,7 @@ const App = {
         });
         const keep = this.collect();           // preserve marks across re-render
         this.renderRows();
-        keep.forEach(r => {
-          const s = String(r.start).padStart(2, "0");
-          const e2 = String(r.end).padStart(2, "0");
-          $(`.zk_row[data-mm="${s}"] .zk_marker`).dataset.label = r.label || "";
-          this.setState(s, "za_start");
-          if (r.end > r.start) this.setState(e2, "za_end");
-        });
+        this.applyRanges(keep);
         this.renderRanges();
         this.observeRows();
         this.diffs = [];
@@ -551,6 +624,12 @@ const App = {
     });
 
     $("#zk_generate").onclick = () => this.generate();
+    $("#zk_clip").onclick = () => this.clipAt(this.clipMinute());
+    $("#zk_clip_min").addEventListener("keydown", e => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      this.clipAt(this.clipMinute());
+    });
     $("#zk_send").onclick = () => { this.generate(); this.send(); };
     $("#zk_clear1").onclick = () => {
       this.saveHour([]);

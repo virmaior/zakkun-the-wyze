@@ -103,6 +103,7 @@ def build(date: str, cam: str | int, hour: str | int,
         "minutes": minutes_out,
         "capture": config.load()["capture"],
         "orders" : config.cam_orders(),
+        "colors" : config.cam_colors(),
         "neighbors": _neighbors(date, cam, hour_i, root),
     }
     # attach precomputed motion scores if zk score has run for this hour

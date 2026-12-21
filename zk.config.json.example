@@ -26,6 +26,27 @@
 
   "default_source_order": ["rtsp", "sd"],
 
+  "camera_groups": {
+    "_comment": "Ordered groups. Group order, then camera order, sets the cross-camera strip sequence; group/camera colors set --camColor. `cameras` may be a list (all use the group color) or an object mapping cam -> color. Per-camera cameras.<id>.color and cameras.<id>.order override the group.",
+    "warm": {
+      "color": "darkorange",
+      "cameras": {
+        "1": "darkorange",
+        "2": "darkgoldenrod",
+        "4": "rgb(155, 123, 2)",
+        "8": "rgb(255, 111, 0)"
+      }
+    },
+    "cool": {
+      "color": "purple",
+      "cameras": {
+        "3": "purple",
+        "5": "violet",
+        "7": "magenta"
+      }
+    }
+  },
+
   "network": {
     "subnet": "192.168.9",
     "ip_pattern": "{subnet}.10{cam}"
@@ -41,7 +62,7 @@
   },
 
   "cameras": {
-    "_comment": "schedule.<source> is the hour window that source is active. '*' = 24h; '18-05' wraps midnight; a JSON list of ints is also accepted.",
+    "_comment": "schedule.<source> is the hour window that source is active. '*' = 24h; '18-05' wraps midnight; a JSON list of ints is also accepted. Optional 'color' and 'order' override the camera_groups assignment.",
     "1": { "label": "cam1", "codec": "h264", "firmware": "thingino", "sources": ["rtsp", "sd"],
            "schedule": { "rtsp": "*",     "sd": "*"     } },
     "2": { "label": "cam2", "codec": "hevc", "firmware": "thingino", "sources": ["rtsp", "sd"],

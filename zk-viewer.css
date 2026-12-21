@@ -249,22 +249,16 @@ body { margin: 0; padding: 0 0 220px 0; background: #111; color: #ddd; }
 .zk_range_seg { background: #335; font-size: 9px; overflow: hidden; white-space: nowrap; }
 
 #zk_tools button { margin-right: 2px; }
+#zk_clip_wrap { margin-right: 6px; white-space: nowrap; }
+#zk_clip_min { width: 3.5em; margin: 0 2px; }
 #zk_msg { margin-left: 8px; font-size: 12px; }
 #zk_msg.ok  { color: #6c6; }
 #zk_msg.err { color: #e66; }
 #zk_cmd { margin: 4px 0 0; font-size: 10px; max-height: 40px; overflow: auto; color: #888; }
 
 
+/* --camColor is set inline from zk-config camera_groups (see zk-viewer.js). */
 .camColor { color:white; background-color:var(--camColor,#ccc); }
-DIV[cam="1"] { --camColor: darkorange; }
-DIV[cam="2"] { --camColor: darkgoldenrod; }
-DIV[cam="4"] { --camColor: rgb(155, 123, 02); ; }
-DIV[cam="8"] { --camColor: rgb(255, 111, 0); }
-
-
-DIV[cam="3"] { --camColor: purple; }
-DIV[cam="5"] { --camColor: violet; }
-DIV[cam="7"] { --camColor: magenta; }
 
 .otherLabel {
   overflow:hidden;

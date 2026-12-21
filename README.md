@@ -31,6 +31,8 @@ As of 2026-04-13, it has the following:
 * added code to send the minutes you want to the server (rather than copy/paste) and the cron (za-harau.sh ) to download it.
 * support for Thingino paths
 * histogram to show frame by frame differences using JavaScript
+* per-camera heat maps: draw regions on a real frame and set how much each
+  area counts toward the motion score (see “Heat maps” below)
 
 (とる means "to take" in Japanese and can refer both to (a) taking a picture　撮る, (b) taking an object　取る, and (c) taking food 採る ; みる means "to see" or "to watch"; ほる means "to bury" 掘る. These are all very good activities for a flying squirrel)
 
@@ -116,6 +118,72 @@ The default directory is not able to run cgi-bin code in these distributions. In
 
 Using JavaScript canvas functionality the za-miru.js code now shrinks down the images and lowers their quality in the background to compare them. By shrinking them and lowering the quality, the amount of noise is going to down. It then makes an array of these and uses the second-largest value to determine a histogram threshold. This will let the end user find places where the image has changed between frames. (The histogram functionality assumes 4 images / minute).
 The 1/9th section of the image with the highest difference is overlayed in semi-transparent blue.
+
+# Heat maps (motion sensitivity)
+
+By default every pixel counts equally when frames are compared. A heat map
+lets a camera say “this part of the frame matters more” (or less). The weight
+is a multiplier applied to each pixel's RGB difference before the motion score
+is summed:
+
+```
+score contribution = (|ΔR| + |ΔG| + |ΔB|) × weight
+```
+
+A weight of `1` is neutral, `10` is ten times as sensitive, and `0` ignores
+the area. Regions are rectangles in percentages of the frame, so they mean the
+same thing at any capture resolution. They are applied in order and the
+**last region wins** where they overlap — which lets you put a `0×` “ignore”
+hole inside a hot region.
+
+Example: camera 8, a region starting 20% from the left and 20% from the top,
+30% wide and 30% tall, ten times as sensitive as the bottom-left corner:
+
+```json
+{
+  "version": 1,
+  "w": 192, "h": 108,
+  "base": 1.0,
+  "regions": [
+    {"label": "squirrel shelf", "x": 20, "y": 20, "w": 30, "h": 30,
+     "weight": 10.0}
+  ]
+}
+```
+
+Saved as `heatmap_dir/<cam>.json` (default `/var/www/html/heatmap/8.json`).
+`base` is the weight for pixels no region covers.
+
+## Editor
+
+Open `zk-heat.html?cam=8` (the “heat” link in the viewer header does this for
+the current camera). The page loads a real screenshot from the archive, lets
+you drag out regions, drag their corners to resize, and set a weight (there are
+`ignore / 1× / 2× / 10×` presets). The green/red overlay is the actual
+rasterised map used by the scorer; the cursor read-out shows the effective
+weight at a point. Save writes the JSON through `cgi-bin/zk.cgi`.
+
+`?img=/path/to/frame.jpg` uses an explicit image instead of the archive, and
+the “Local image” button does the same from disk. Export/Import move the JSON
+in and out without the CGI.
+
+## Where it is applied
+
+* Server scoring (`python3 -m zk score` / the daemon) uses `zk/heat.py`.
+* The browser fallback (`zk-viewer.js`) uses the mirror in `zk-heat.js` and
+  `zk-motion.js`.
+* Both rasterisers and comparators are checked against each other in
+  `tests/test_heat.py` (run with `python3 -m unittest discover -s tests -v`).
+
+Changing a heat map only affects *new* scores. Re-run the score for old hours
+(`python3 -m zk score d=YYYYMMDD cam=N`) or let the daemon rescore them.
+
+Legacy pixel maps written by the old `za-miru.js` editor (the browser
+`camMap<cam>` localStorage entry or `heatmap_dir/<cam>.json` with a `data`
+array) are still read; the editor will show a banner and offer to replace them
+with regions on the next save.
+
+
  
 
 # General Limitations

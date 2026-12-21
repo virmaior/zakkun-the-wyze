@@ -87,6 +87,23 @@
   },
 
   "heatmap_dir": "/var/www/html/heatmap",
+  "_heatmap_example": {
+    "_comment": "Per-camera heat maps live in heatmap_dir/<cam>.json, written by zk-heat.html. x/y/w/h are percentages of the frame; weight/base are multipliers (1 neutral, 10 ten times as sensitive, 0 ignore). Regions apply in order and the last match wins. The example below makes a region starting 20% from the left and 20% from the top 10x more sensitive than the bottom-left corner.",
+    "version": 1,
+    "w": 192,
+    "h": 108,
+    "base": 1.0,
+    "regions": [
+      {
+        "label": "squirrel shelf",
+        "x": 20,
+        "y": 20,
+        "w": 30,
+        "h": 30,
+        "weight": 10.0
+      }
+    ]
+  },
 
   "daemon": {
     "_comment": "Replaces the cron lines that start za-mono-adv per cam and run za-toru hourly.",

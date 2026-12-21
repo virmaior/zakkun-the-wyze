@@ -12,6 +12,11 @@
  * old "zaday" key so the two viewers do not corrupt each other.
  */
 
+import { HEAT_W, HEAT_H, fetchHeatmap, legacyLocalHeatmap,
+         rasterizeHeatmap, heatSummary } from "./zk-heat.js";
+import { MOTION_W, MOTION_H, quantiseData, buildNinth,
+         isMostlyOneColor, compare } from "./zk-motion.js";
+
 const STATES = ["za_nothing", "za_start", "za_end"];
 const LS_KEY = "zkday";
 const CAM_PALETTE = ["darkorange", "darkgoldenrod", "olive", "orange",
@@ -37,6 +42,11 @@ const App = {
   imgGap: 15,
   histCount: 4,
   diffs: [],             // [{mm, idx, dsize, region}]
+  diffGen: 0,            // bumped by renderRows; stale image callbacks are ignored
+  _serverApplied: null,  // source whose server scores are currently shown
+  heat: null,            // normalized heat-map config, or null
+  heatRaster: undefined, // undefined = loading, null = neutral, else multipliers
+  _pendingDiff: null,
   clipIt(x) {
     if (navigator.clipboard) { navigator.clipboard.writeText(x); }
     else { 
@@ -89,21 +99,85 @@ const App = {
     this.imgGap = Math.floor(60 / (this.manifest.capture.caps_per_minute || 4));
 
     this.renderHead();
-    this.renderRows();
+    // The bar must exist before rows: cached images can finish inside
+    // renderRows and runDiff needs the .hist cells.
     this.renderBar();
+    this.renderRows();
     this.renderRanges();
     this.bind();
     this.restoreSelf();
     this.observeRows();
-    if (this.manifest.scores) this.applyServerScores(this.manifest.scores);
+    this.loadHeatmap();  // async; runDiff waits for it
+    if (this.manifest.scores?.source === this.source
+        && this._serverApplied !== this.source) {
+      this.applyServerScores(this.manifest.scores);
+    }
+  },
+
+  async loadHeatmap() {
+    try {
+      let cfg = null;
+      try {
+        // Don't let a slow/unreachable CGI hold the browser diff forever.
+        cfg = await Promise.race([
+          fetchHeatmap(Q.cam),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("heatmap timeout")), 4000)),
+        ]);
+      } catch (e) {
+        // CGI unavailable or no heat map; legacy browser map is still honoured
+      }
+      if (!cfg) cfg = legacyLocalHeatmap(Q.cam, HEAT_W, HEAT_H);
+      this.heat = cfg;
+      this.heatRaster = cfg ? rasterizeHeatmap(cfg, MOTION_W, MOTION_H) : null;
+    } catch (e) {
+      this.heat = null;
+      this.heatRaster = null;
+    }
+    this.renderHeatBadge();
+    if (this._pendingDiff) {
+      const pending = this._pendingDiff;
+      this._pendingDiff = null;
+      this.runDiff(pending);
+    }
+  },
+
+  renderHeatBadge() {
+    const el = $("#zk_heat");
+    if (!el) return;
+    const sum = this.heat ? heatSummary(this.heat) : null;
+    if (!sum) {
+      el.textContent = "heat off";
+      el.classList.remove("on");
+    } else {
+      const kind = sum.legacy ? "legacy" : `${sum.regions} region${sum.regions === 1 ? "" : "s"}`;
+      const range = sum.min_weight === sum.max_weight
+        ? `${sum.max_weight}×`
+        : `${sum.min_weight}–${sum.max_weight}×`;
+      el.textContent = `heat ${kind} · ${range}`;
+      el.classList.add("on");
+    }
+    const p = new URLSearchParams({ cam: Q.cam, d: Q.d || "", h: Q.h || "" });
+    el.href = `zk-heat.html?${p.toString()}`;
   },
 
   applyServerScores(sc) {
     // shape from zk/score.py: {maxd, per_minute:{mm:dsize}, top:[{mm,idx,region,dsize}]}
-    $("#zk_bar").style.setProperty("--maxd", sc.maxd || 1);
+    if (!sc || !Array.isArray(sc.shots)) return;
     this.diffs = sc.shots;
+    this._serverApplied = this.source;
     this.applyDiff();
     this.msg(`motion: server (${sc.source})`, "ok");
+  },
+
+  clearMotion() {
+    this._pendingDiff = null;
+    $$(".zk_shot[data-reg]").forEach(el => {
+      el.removeAttribute("data-reg");
+      el.classList.remove("motion");
+    });
+    $$(".zk_cell .hist").forEach(el => el.style.removeProperty("--d"));
+    this.zkBar?.style.removeProperty("--maxd");
   },
 
   // ----- header ----------------------------------------------------------
@@ -170,18 +244,23 @@ const App = {
               </div>`;
     }).join("");
     $("#zk_rows").innerHTML = rows;
+    const gen = ++this.diffGen;
+    this._serverApplied = null;
     this.imgs = $$('.zk_shot > IMG');
     this.imagesLeft = this.imgs.length;
     this.imagesTotal = this.imagesLeft;
     this.imagesDone = 0;
-    if (this.imagesLeft > 0) {  
-      this.zkBar.classList.add('loading'); 
+    if (this.imagesLeft > 0) {
+      this.zkBar.classList.add('loading');
     }
     this.imgs.forEach( r => {
-      r.loading = "eager"; 
-      r.complete ? this.imgDone()
-        :  r.addEventListener("load", () => { this.imgDone(); } , { once: true }),
-           r.addEventListener("error", () => { this.imgDone(); } , { once: true });
+      r.loading = "eager";
+      const done = () => { if (gen === this.diffGen) this.imgDone(); };
+      if (r.complete) done();
+      else {
+        r.addEventListener("load", done, { once: true });
+        r.addEventListener("error", done, { once: true });
+      }
       r.addEventListener('mouseover',(e) => {
         const t= e.currentTarget;
         const shot = t.closest(".zk_shot");
@@ -558,11 +637,17 @@ const App = {
             }
         });
         const keep = this.collect();           // preserve marks across re-render
+        this.diffs = [];
+        // Clear first: cached images can re-run the diff inside renderRows.
+        this.clearMotion();
         this.renderRows();
         this.applyRanges(keep);
         this.renderRanges();
         this.observeRows();
-        this.diffs = [];
+        if (this.manifest.scores?.source === this.source
+            && this._serverApplied !== this.source) {
+          this.applyServerScores(this.manifest.scores);
+        }
     }));
 
     $("#zk_rows").addEventListener("click", e => {
@@ -660,64 +745,52 @@ const App = {
       this.zkBar.style.setProperty('--progress', `${percent}%`);
       this.zkBar.setAttribute('progress',percent);
       if (--this.imagesLeft === 0)  {
-        this.zkBar.classList.remove('loading'); 
-        if (!this.manifest.scores) this.runDiff(this.imgs); 
+        this.zkBar.classList.remove('loading');
+        this.runDiffForSource();
       }
   },
-  isMostlyOneColor(ctx, W, H, threshold = 0.82) {
-    const data = ctx.getImageData(0, 0, W, H).data;
-    
-    const firstR = data[0];
-    const firstG = data[1];
-    const firstB = data[2];
-    
-    let sameCount = 0;
-    const total = W * H;
-
-    for (let i = 0; i < data.length; i += 4) {
-        if (data[i] === firstR && 
-            data[i+1] === firstG && 
-            data[i+2] === firstB) {
-            sameCount++;
-        }
+  runDiffForSource() {
+    const sc = this.manifest.scores;
+    if (sc?.source === this.source && Array.isArray(sc.shots)) {
+      if (this._serverApplied !== this.source) this.applyServerScores(sc);
+    } else {
+      this.runDiff(this.imgs);
     }
-
-    return (sameCount / total) >= threshold;
-},
+  },
   runDiff(imgs) {
-    const W = 192, H = 108;
-    const cv = [0, 1].map(() => {
-      const c = document.createElement("canvas"); c.width = W; c.height = H;
-      return c.getContext("2d", { willReadFrequently: true });
-    });
-    const heat = loadHeat(Q.cam, W * H);
+    if (this.heatRaster === undefined) { this._pendingDiff = imgs; return; }
+    const W = MOTION_W, H = MOTION_H;
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const heat = this.heatRaster;
     const ninth = buildNinth(W, H);
-    let run = 0;
+    let prev = null;
     const out = [];
     for (const img of imgs) {
       if (!img.naturalWidth) continue;
-      const ctx = cv[run % 2];
       ctx.drawImage(img, 0, 0, W, H);
-      quantise(ctx, W, H);
-      if (this.isMostlyOneColor(ctx,W,H)) { 
+      const data = ctx.getImageData(0, 0, W, H).data;
+      quantiseData(data);
+      if (isMostlyOneColor(data, W, H)) {
         console.log('empty image');
-        continue; 
+        continue;
       }
-      run++;
-      if (run === 1) continue;
-
-      const a = cv[0].getImageData(0, 0, W, H).data;
-      const b = cv[1].getImageData(0, 0, W, H).data;
-      const d = compare(a, b, heat, ninth);
-      d.mm = img.dataset.mm; d.idx = img.dataset.idx;
-      out.push(d);
+      if (prev !== null) {
+        const d = compare(prev, data, heat, ninth);
+        d.mm = img.dataset.mm; d.idx = +img.dataset.idx;
+        out.push(d);
+      }
+      prev = data;
     }
     this.diffs = out;
     this.applyDiff();
+    this.msg("motion: browser", "ok");
   },
 
   applyDiff() {
-    if (!this.diffs.length) return;
+    this.clearMotion();
+    if (!this.diffs?.length) return;
     const perMin = {};
     let max1 = 0, max2 = 0;
     let a= 0;
@@ -766,56 +839,6 @@ function encodeLegacy(ranges) {
   }
   return out;
 }
-
-function loadHeat(cam, total) {
-  try {
-    const j = JSON.parse(localStorage.getItem("camMap" + cam) || "null");
-    if (j && Array.isArray(j.data) && j.data.length === total) return j.data;
-  } catch { /* ignore */ }
-  return null; // null → modifier of 100 everywhere
-}
-
-function buildNinth(W, H) {
-  const m = new Array(W * H);
-  const pw = W / 3, ph = H / 3;
-  for (let y = 0; y < H; y++) {
-    const v = y > 2 * ph ? "b" : y > ph ? "m" : "t";
-    for (let x = 0; x < W; x++) {
-      const h = x > 2 * pw ? "r" : x > pw ? "c" : "l";
-      m[y * W + x] = v + h;
-    }
-  }
-  return m;
-}
-
-function quantise(ctx, W, H) {
-  const d = ctx.getImageData(0, 0, W, H);
-  const a = d.data, step = 255 / 8;
-  for (let i = 0; i < a.length; i += 4) {
-    a[i]     = Math.floor(a[i]     / step) * step;
-    a[i + 1] = Math.floor(a[i + 1] / step) * step;
-    a[i + 2] = Math.floor(a[i + 2] / step) * step;
-  }
-  ctx.putImageData(d, 0, 0);
-}
-
-function compare(a, b, heat, ninth) {
-  let dsize = 0;
-  const reg = { tl:0,tc:0,tr:0, ml:0,mc:0,mr:0, bl:0,bc:0,br:0 };
-  for (let i = 0; i < a.length; i += 4) {
-    const raw = Math.abs(a[i]-b[i]) + Math.abs(a[i+1]-b[i+1]) + Math.abs(a[i+2]-b[i+2]);
-    const w = heat ? heat[i >> 2] : 100;
-    const ds = raw * w;
-    if (ds > 1000) { // ~ sensitivity 10 * weight 100
-      dsize += ds;
-      reg[ninth[i >> 2]] += ds;
-    }
-  }
-  let best = "mc", bv = -1;
-  for (const k in reg) if (reg[k] > bv) { bv = reg[k]; best = k; }
-  return { dsize, region: best };
-}
-
 
 function copyImage(imgElement) {
   const canvas = document.createElement('canvas');

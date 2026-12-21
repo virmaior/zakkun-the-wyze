@@ -9,6 +9,8 @@ Verbs:
     score    d=YYYYMMDD cam=N [s=HH e=HH]   precompute motion scores (needs Pillow)
     scan     d=YYYYMMDD [cam=N]       walk filesystem → minute table
     status   d=YYYYMMDD cam=N         print per-hour coverage per source
+    heatmap  cam=N [file=cfg.json|clear=1|at=X,Y]
+                                      inspect/import/clear a camera's heat map
     config                            dump resolved config (sans creds)
     daemon   [dry=1] [once=1]         supervisor: rtsp recorders + hourly pull/score
 
@@ -106,6 +108,33 @@ def cmd_score(args):
     elapsed = end - start            
     print(f"total elapsed time {elapsed}")
 
+def cmd_heatmap(args):
+    from . import heat
+    for cam in _cams(args):
+        if args.get("clear") == "1":
+            p = heat.save(cam, heat.default_config())
+            print(f"{cam}: cleared -> {p}")
+            continue
+        if "file" in args:
+            cfg = heat.load_file(args["file"])
+            p = heat.save(cam, cfg)
+            print(f"{cam}: imported {args['file']} -> {p}")
+            continue
+        cfg = heat.load_config(cam)
+        if cfg is None:
+            print(f"{cam}: no heat map (neutral)")
+            continue
+        print(f"{cam}: {json.dumps(heat.summary(cfg))}")
+        print(json.dumps(cfg, indent=2))
+        if "at" in args:
+            try:
+                x, y = (float(v) for v in args["at"].split(",", 1))
+            except ValueError:
+                print("at must be X,Y percentages", file=sys.stderr)
+            else:
+                print(f"  weight at {x:g}%,{y:g}% = {heat.weight_at(cfg, x, y)}")
+
+
 def cmd_daemon(args):
     from . import daemon
     daemon.run(dry_run=args.get("dry") == "1", once=args.get("once") == "1")
@@ -118,6 +147,7 @@ VERBS = {
     "scan": cmd_scan,
     "status": cmd_status,
     "score": cmd_score,
+    "heatmap": cmd_heatmap,
     "daemon": cmd_daemon,
 }
 

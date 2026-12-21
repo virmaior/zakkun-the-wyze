@@ -23,15 +23,19 @@ sudo ln -s /var/www/html/cgi-bin/zk.cgi /usr/lib/cgi-bin/zk.cgi
 
 ### Permissions (fixes "attempt to write a readonly database")
 
-The CGI runs as the web user (`www-data` on Debian). Only the **Send** action
-writes; viewing a manifest is read-only as of this version. For Send to work
-the web user needs write access to the SQLite file **and its directory**, and
-to `tmp/`:
+The CGI runs as the web user (`www-data` on Debian). Two actions write: **Send**
+(writes `tmp/*.tmp` and SQLite) and **Save heat map** (writes
+`heatmap_dir/<cam>.json`). Viewing a manifest is read-only. The web user needs
+write access to the SQLite file **and its directory**, to `tmp/`, and to the
+heat-map directory:
 
 ```sh
 sudo chown www-data:www-data /var/www/html/zk.sqlite3 /var/www/html
 sudo chown -R www-data:www-data /var/www/html/tmp
-# or point sqlite_path / tmp_dir in zk.config.json at a www-data-writable dir
+sudo mkdir -p /var/www/html/heatmap
+sudo chown -R www-data:www-data /var/www/html/heatmap
+# or point sqlite_path / tmp_dir / heatmap_dir in zk.config.json at
+# www-data-writable dirs
 ```
 
 If you saw the readonly error simply *opening* the viewer: that was the
@@ -47,7 +51,73 @@ http://<host>/zk-viewer.html?d=YYYYMMDD&cam=N&h=HH
 
 The page renders both sources for the hour (badges per minute, radio toggle to
 flip the displayed copy). If `zk-score-HH.json` exists it is used directly and
-the browser skips its own pixel diff.
+the browser skips its own pixel diff. The header shows the active heat map and
+links to the editor.
+
+## Heat maps
+
+A heat map is a per-camera list of rectangles and multipliers that decide how
+much each part of the frame counts toward the motion score. The canonical file
+is `heatmap_dir/<cam>.json`:
+
+```json
+{
+  "version": 1,
+  "w": 192, "h": 108,
+  "base": 1.0,
+  "regions": [
+    {"label": "squirrel shelf", "x": 20, "y": 20, "w": 30, "h": 30,
+     "weight": 10.0}
+  ]
+}
+```
+
+* `x`, `y`, `w`, `h` are percentages of the frame (0–100).
+* `weight` and `base` are multipliers: `1` neutral, `10` ten times as
+  sensitive, `0` ignore. `base` applies outside every region.
+* Regions apply in array order and the **last match wins**, so a `0×` region
+  can mask a corner inside a hot region.
+* `zk/heat.py` rasterises this to one multiplier per 192×108 pixel;
+  `zk-heat.js` is the browser mirror. `tests/test_heat.py` checks that both
+  rasterisers and comparators agree.
+* The same object may be embedded as `cameras.<id>.heatmap` in
+  `zk.config.json`. It is used only when `heatmap_dir/<cam>.json` does not
+  exist; the editor writes that file, so the file wins.
+
+### Editor
+
+```
+http://<host>/zk-heat.html?cam=8
+```
+
+The viewer’s “heat” link opens the same page for the current camera/hour. Load
+a frame (or use `?img=/path/to/frame.jpg` / the “Local image” button), drag to
+create a region, drag its corners to resize, and set the weight. The overlay is
+the actual rasterised map; the cursor read-out shows the effective weight.
+Save posts to `cgi-bin/zk.cgi?a=heatmap&cam=N`; Export/Import work without the
+CGI.
+
+### API and CLI
+
+```
+GET  ?a=heatmap&cam=N            → {heatmap, summary, path}
+GET  ?a=heatmap&cam=N&raster=1   → {w, h, data:[multipliers]}
+POST ?a=heatmap&cam=N            → save a config (bare or {"heatmap": {...}})
+
+python3 -m zk heatmap cam=8                       # show config + summary
+python3 -m zk heatmap cam=8 at=30,30              # effective weight at a point
+python3 -m zk heatmap cam=8 file=heat.json        # import a config
+python3 -m zk heatmap cam=8 clear=1               # reset to neutral
+```
+
+Saving a heat map does not rewrite existing `zk-score-HH.json` files. Re-run
+`python3 -m zk score d=YYYYMMDD cam=N` (or let the daemon rescore) for the
+change to affect already-scored hours.
+
+Legacy `data` maps from the old `za-miru.js` editor are still read (values are
+divided by 100, so 100 is neutral). The old `modifier()` accidentally treated a
+stored 0 as neutral; the new code honours it as 0× (ignore). The editor shows a
+banner and replaces the legacy array with regions on the next save.
 
 ## Daemon
 
@@ -116,5 +186,6 @@ python3 -m zk init
 python3 -m zk manifest d=20260413 cam=3 s=18 e=23
 python3 -m zk score    d=20260413 cam=3 s=18 e=23
 python3 -m zk status   d=20260413
+python3 -m zk heatmap  cam=8 [file=heat.json|clear=1|at=X,Y]
 python3 -m zk daemon   [dry=1] [once=1]
 ```

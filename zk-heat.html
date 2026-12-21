@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>zk heat map</title>
+  <link rel="stylesheet" href="zk-heat.css">
+</head>
+<body>
+  <header id="hk_head">
+    <span class="hk_brand">zk heat</span>
+    <label>cam <select id="hk_cam"></select></label>
+    <label>date <input id="hk_date" size="8" maxlength="8" placeholder="YYYYMMDD"></label>
+    <label>hour <input id="hk_hour" size="2" maxlength="2" value="00"></label>
+    <button id="hk_frame">Load frame</button>
+    <button id="hk_prev" title="previous frame">◀</button>
+    <button id="hk_next" title="next frame">▶</button>
+    <span id="hk_frame_info"></span>
+    <span class="hk_spacer"></span>
+    <button id="hk_save" class="primary">Save</button>
+    <button id="hk_reload">Reload</button>
+    <button id="hk_reset">Reset</button>
+    <button id="hk_export">Export</button>
+    <label class="hk_file">Import<input id="hk_import" type="file" accept="application/json" hidden></label>
+    <label class="hk_file">Local image<input id="hk_local" type="file" accept="image/*" hidden></label>
+    <a id="hk_viewer" href="zk-viewer.html">viewer</a>
+  </header>
+
+  <main id="hk_main">
+    <section id="hk_stage_wrap">
+      <div id="hk_stage" class="empty">
+        <img id="hk_img" alt="">
+        <canvas id="hk_heat" width="192" height="108"></canvas>
+        <div id="hk_grid"></div>
+        <div id="hk_draw"></div>
+        <div id="hk_regions"></div>
+        <div id="hk_hint">Load a frame, then drag on the image to draw a region.</div>
+      </div>
+      <div id="hk_stage_foot">
+        <label><input type="checkbox" id="hk_show_heat" checked> heat overlay</label>
+        <label><input type="checkbox" id="hk_show_grid"> thirds grid</label>
+        <label><input type="checkbox" id="hk_show_boxes" checked> region boxes</label>
+        <span id="hk_cursor"></span>
+        <span id="hk_msg"></span>
+      </div>
+    </section>
+
+    <aside id="hk_side">
+      <div id="hk_banner" hidden></div>
+
+      <div class="hk_card">
+        <div class="hk_card_head">
+          <span>Regions <span id="hk_count">(0)</span></span>
+          <button id="hk_add">+ Add</button>
+        </div>
+        <div id="hk_list"></div>
+      </div>
+
+      <div class="hk_card" id="hk_edit_card">
+        <div class="hk_card_head">
+          <span id="hk_edit_title">No region selected</span>
+          <button id="hk_delete" disabled>Delete</button>
+        </div>
+        <div id="hk_edit">
+          <label>label <input id="hk_label" type="text" maxlength="80"></label>
+          <div class="hk_row">
+            <label>x % <input id="hk_x" type="number" min="0" max="100" step="0.1"></label>
+            <label>y % <input id="hk_y" type="number" min="0" max="100" step="0.1"></label>
+          </div>
+          <div class="hk_row">
+            <label>w % <input id="hk_w" type="number" min="0.1" max="100" step="0.1"></label>
+            <label>h % <input id="hk_h" type="number" min="0.1" max="100" step="0.1"></label>
+          </div>
+          <label>weight × <input id="hk_weight" type="number" min="0" max="100" step="0.1"></label>
+          <div class="hk_presets">
+            <button data-weight="0">ignore</button>
+            <button data-weight="1">1×</button>
+            <button data-weight="2">2×</button>
+            <button data-weight="10">10×</button>
+          </div>
+          <div class="hk_row hk_reorder">
+            <button id="hk_up">↑ earlier</button>
+            <button id="hk_down">↓ later</button>
+          </div>
+          <p class="hk_note">Later regions win where they overlap. Use “ignore”
+            (0×) inside a hot region to mask a corner.</p>
+        </div>
+      </div>
+
+      <div class="hk_card">
+        <div class="hk_card_head"><span>Base sensitivity</span></div>
+        <label>base × <input id="hk_base" type="number" min="0" max="100" step="0.1"></label>
+        <div id="hk_legend" class="hk_legend">
+          <span class="hk_sw hk_sw_lo"></span> less
+          <span class="hk_sw hk_sw_none"></span> neutral
+          <span class="hk_sw hk_sw_hi"></span> more
+        </div>
+      </div>
+
+      <div class="hk_card hk_help">
+        <p>Weights multiply each pixel's RGB difference before the motion
+          score is summed. A 10× region contributes ten times as much as a 1×
+          area, so small changes there rank higher (and can pass the normal
+          cut-off).</p>
+        <p id="hk_path"></p>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="zk-heat-editor.js"></script>
+</body>
+</html>

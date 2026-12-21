@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from . import config, sources, store
+from . import config, heat, sources, store
 
 
 def build(date: str, cam: str | int, hour: str | int,
@@ -106,6 +106,11 @@ def build(date: str, cam: str | int, hour: str | int,
         "colors" : config.cam_colors(),
         "neighbors": _neighbors(date, cam, hour_i, root),
     }
+    # small summary so the viewer can show which heat map is active; the
+    # raster itself is fetched by the viewer from ?a=heatmap&cam=N
+    heat_cfg = heat.load_config(cam)
+    if heat_cfg is not None:
+        manifest["heatmap"] = heat.summary(heat_cfg)
     # attach precomputed motion scores if zk score has run for this hour
     scores = _load_scores(date, cam, hour_s, root, src_objs)
     if scores is not None:

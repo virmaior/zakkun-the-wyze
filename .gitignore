@@ -7,3 +7,6 @@ zk/__pycache__/manifest.cpython-314.pyc
 zk/__pycache__/score.cpython-314.pyc
 zk/__pycache__/sources.cpython-314.pyc
 zk/__pycache__/store.cpython-314.pyc
+
+__pycache__/
+*.pyc

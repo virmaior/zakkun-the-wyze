@@ -26,7 +26,7 @@ for _p in (ZK_ROOT, os.path.dirname(_here)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from zk import config, legacy, manifest, store  # noqa: E402
+from zk import config, heat, legacy, manifest, store  # noqa: E402
 
 DATE_RE = re.compile(r"^20\d{6}$")
 INT_RE = re.compile(r"^\d{1,2}$")
@@ -68,6 +68,14 @@ def require_int(q, key, lo, hi):
     return int(v)
 
 
+def read_body() -> str:
+    try:
+        n = int(os.environ.get("CONTENT_LENGTH", "0") or "0")
+    except ValueError:
+        n = 0
+    return sys.stdin.read(n) if n > 0 else sys.stdin.read()
+
+
 def main():
     method = os.environ.get("REQUEST_METHOD", "GET")
     q = parse_qs(os.environ.get("QUERY_STRING", ""))
@@ -91,11 +99,44 @@ def main():
         emit("200 OK", {"ok": True, "coverage": store.hour_coverage(d, cam)})
         return
 
+    if action == "heatmap":
+        cam = str(require_int(q, "cam", 1, 99))
+        if method == "GET":
+            cfg = heat.load_config(cam)
+            out = {
+                "ok": True,
+                "heatmap": cfg,
+                "summary": heat.summary(cfg) if cfg is not None else None,
+                "path": str(heat.path(cam)),
+            }
+            if q.get("raster"):
+                out["w"], out["h"] = heat.W, heat.H
+                out["data"] = heat.rasterize(cfg) if cfg is not None else None
+            emit("200 OK", out)
+            return
+        if method == "POST":
+            try:
+                payload = json.loads(read_body() or "{}")
+            except Exception as e:
+                bad(f"invalid JSON body: {e}")
+                return
+            # Accept either the bare config or {"heatmap": {...}}.
+            cfg_in = payload.get("heatmap", payload) if isinstance(payload, dict) else payload
+            p = heat.save(cam, cfg_in)
+            cfg = heat.normalize(cfg_in)
+            emit("200 OK", {
+                "ok": True,
+                "heatmap": cfg,
+                "summary": heat.summary(cfg),
+                "path": str(p),
+            })
+            return
+        bad(f"heatmap does not support {method}")
+        return
+
     if action == "submit" and method == "POST":
         try:
-            n = int(os.environ.get("CONTENT_LENGTH", "0"))
-            body = sys.stdin.read(n) if n > 0 else sys.stdin.read()
-            payload = json.loads(body or "{}")
+            payload = json.loads(read_body() or "{}")
             ranges = payload.get("ranges") or []
         except Exception as e:
             bad(f"invalid JSON body: {e}")

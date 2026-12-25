@@ -147,14 +147,14 @@ const App = {
     if (!el) return;
     const sum = this.heat ? heatSummary(this.heat) : null;
     if (!sum) {
-      el.textContent = "heat off";
+      el.textContent = "off";
       el.classList.remove("on");
     } else {
-      const kind = sum.legacy ? "legacy" : `${sum.regions} region${sum.regions === 1 ? "" : "s"}`;
+      const kind = sum.legacy ? "o" : `${sum.regions} region${sum.regions === 1 ? "" : "s"}`;
       const range = sum.min_weight === sum.max_weight
         ? `${sum.max_weight}×`
         : `${sum.min_weight}–${sum.max_weight}×`;
-      el.textContent = `heat ${kind} · ${range}`;
+      el.textContent = `${kind} · ${range}`;
       el.classList.add("on");
     }
     const p = new URLSearchParams({ cam: Q.cam, d: Q.d || "", h: Q.h || "" });
@@ -549,6 +549,8 @@ const App = {
   },
 
   clipAt(cut) {
+    document.querySelectorAll(`.zk_cell`).forEach( zc =>  zc.classList.remove('clipMark') );
+
     if (!Number.isInteger(cut) || cut < 0 || cut > 59) {
       this.msg("clip minute must be 0-59", "err");
       return;
@@ -582,6 +584,7 @@ const App = {
       if (dropped) msg += `, dropped ${dropped} starting after :${mm}`;
       this.msg(msg, "ok");
     }
+    document.querySelector(`.zk_cell[data-mm="${mm}"]`).classList.add('clipMark');
   },
 
   generate() {

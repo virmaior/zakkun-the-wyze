@@ -11,10 +11,9 @@ On its simplest level my goal is to automate the process of archiving footage by
 # Prerequisites
 
 This assumes you either have any of the following:
-1. wyzehacks running on your WyzeCam [wyzeHacks](https://github.com/HclX/WyzeHacks) and boa for file download.
-2. wz_mini_hacks [https://github.com/gtxaspec/wz_mini_hacks/] running
-3. Atomcam_tools [https://github.com/mnakada/atomcam_tools] running
-4. thingino [https://thingino.com] running
+1. wz_mini_hacks [https://github.com/gtxaspec/wz_mini_hacks/] running
+2. Atomcam_tools [https://github.com/mnakada/atomcam_tools] running
+3. thingino [https://thingino.com] running
 
 This primarily impacts the downloading of images from the cameras. Processing assumes minutewise files.
 
@@ -185,7 +184,6 @@ with regions on the next save.
 
 
  
-
 # General Limitations
 
-This system has no warranty of any kind. My expertise in bash scripting is rather poor, and I haven't tested this on any systems but my own.
+This system has no warranty of any kind. My expertise in bash scripting is rather poor, and I haven't tested this on any systems but my own. Also some recent contributions are courtesy of AI, so user beware.
